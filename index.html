@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>澆花水管接接看</title>
+<style>
+  :root{
+    --bg:#f1f7e8; --dot:#dcebcb; --ink:#6b4a3a; --sub:#8f8a72;
+    --card:#fffaf3; --line:#e3dcc4; --accent:#e8876c;
+    --app-h:100vh; --cell:56px; --fw:53px;
+    --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%}
+  body{
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    color:var(--ink);
+    background-color:var(--bg);
+    background-image:radial-gradient(var(--dot) 2px, transparent 2.5px);
+    background-size:22px 22px;
+    touch-action:none;
+    -webkit-text-size-adjust:100%;text-size-adjust:100%;
+    user-select:none;-webkit-user-select:none;
+  }
+  .screen{display:none;position:absolute;inset:0;height:var(--app-h);overflow:hidden;flex-direction:column;align-items:center;justify-content:center;
+    padding:calc(var(--safe-t) + 12px) 14px calc(var(--safe-b) + 12px)}
+  .screen.on{display:flex}
+  button{touch-action:manipulation}
+  h1{font-size:clamp(26px,7.5vw,38px);letter-spacing:4px;color:#d9735a;text-shadow:3px 3px 0 #fff;text-align:center}
+  .sub{color:var(--sub);font-size:15px;margin-top:8px;text-align:center;line-height:1.7}
+  .btn{
+    border:none;cursor:pointer;font:inherit;font-weight:bold;letter-spacing:2px;color:#fff;
+    background:var(--accent);padding:11px 30px;border-radius:999px;font-size:16px;
+    box-shadow:0 5px 0 #c96a52;transition:transform .1s;
+  }
+  .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c96a52}
+  .btn.ghost{background:#fff;color:var(--ink);box-shadow:0 5px 0 var(--line);border:2px solid var(--line)}
+  .btn.small{padding:8px 16px;font-size:14px;letter-spacing:1px}
+  .btn[disabled]{opacity:.45}
+
+  /* 首頁 */
+  .hero{width:min(86vw,350px,calc(var(--app-h)*.36));margin-bottom:12px;overflow:visible}
+  #sTitle .sub{margin:8px 0 28px}
+  .ver{position:absolute;left:0;right:0;bottom:calc(var(--safe-b) + 10px);text-align:center;font-size:12px;color:#a9a58f;letter-spacing:1px;pointer-events:none}
+  @media (max-height:700px){
+    h1{font-size:25px}
+    .sub{font-size:13.5px;margin-top:4px}
+  }
+
+  /* 地圖 */
+  #sMap{padding:0;justify-content:center;background:#eaf3df}
+  .mapwrap{position:relative;width:min(100vw,420px,calc((var(--app-h) - var(--safe-t) - var(--safe-b))*360/760));aspect-ratio:360/760}
+  #mapSvg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .maphead{position:absolute;left:0;right:0;top:2.5%;text-align:center;pointer-events:none}
+  .maphead .t1{font-size:clamp(20px,6vw,26px);font-weight:bold;letter-spacing:3px;color:#5a9e4b;text-shadow:2px 2px 0 #fff}
+  .maphead .t2{font-size:13px;color:#8a9a7a;margin-top:4px}
+  .mapfoot{position:absolute;left:0;right:0;bottom:3%;display:flex;justify-content:center;gap:10px;pointer-events:none}
+  .mapfoot .btn{pointer-events:auto}
+  #mapSvg{touch-action:none;cursor:grab}
+  .mapfade{position:absolute;left:0;right:0;pointer-events:none}
+  .mapfade.top{top:0;height:13%;background:linear-gradient(#eaf3df 35%,rgba(234,243,223,0))}
+  .mapfade.bot{bottom:0;height:12%;background:linear-gradient(rgba(234,243,223,0),#eaf3df 65%)}
+  .starpill{position:absolute;top:2.6%;right:4%;display:flex;align-items:center;gap:4px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:3px 11px 3px 6px;pointer-events:none}
+  .starpill svg{width:22px;height:22px;display:block}
+  .starpill b{color:#d9735a;font-size:16px}
+  #mapBack{transition:opacity .2s}
+  #mapBack.hide{opacity:0;pointer-events:none}
+  .node{cursor:pointer}
+  .node.lock{cursor:default}
+  .pulse{animation:pulse 1.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+  @keyframes pulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.55);opacity:0}}
+  .bob{animation:bob 1.2s ease-in-out infinite alternate}
+  @keyframes bob{from{transform:translateY(0)}to{transform:translateY(-6px)}}
+  .drift1{animation:drift 14s ease-in-out infinite alternate}
+  .drift2{animation:drift 19s ease-in-out infinite alternate-reverse}
+  @keyframes drift{from{transform:translateX(-30px)}to{transform:translateX(30px)}}
+  .nudge{animation:nudge .35s}
+  @keyframes nudge{0%,100%{transform:translateX(0)}30%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
+
+  /* 遊戲 */
+  .topbar{width:min(100%,380px);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .lvname{font-size:22px;font-weight:bold;letter-spacing:2px;color:#d9735a}
+  .inforow{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap;justify-content:center}
+  .diff{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:3px 14px}
+  .diff .dname{font-weight:bold;font-size:14px;letter-spacing:2px}
+  .ddots{display:flex;gap:3px}
+  .ddots i{width:12px;height:6px;border-radius:3px;background:#e6e0cc}
+  .pill{background:#fff;border:2px solid var(--line);border-radius:999px;padding:3px 14px;font-size:14px;font-weight:bold;color:var(--sub)}
+  .pill b{color:#d9735a;font-size:16px}
+  .tip{min-height:40px;margin:4px 0 6px;text-align:center;font-size:15px;color:var(--sub);line-height:1.5;max-width:380px;display:flex;align-items:center}
+  .tip.good{color:#4f8f2f;font-weight:bold}
+  .tip.bad{color:#d0564a;font-weight:bold}
+
+  .bedwrap{position:relative;padding-left:calc(var(--fw) - 12px)}
+  .bed{position:relative;padding:12px;border-radius:24px;background:#c99466;box-shadow:0 8px 0 #a9774d}
+  .bed::before{content:"";position:absolute;inset:4px;border-radius:20px;border:2px dashed rgba(255,255,255,.25);pointer-events:none}
+  .board{position:relative;display:grid;grid-template-columns:repeat(var(--n,4),var(--cell));grid-auto-rows:var(--cell);border-radius:12px;overflow:hidden;background:#a9d68c}
+  .tile{position:relative;cursor:pointer;touch-action:none}
+  .tile.alt{background:#b2db97}
+  .tile svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+  .tile.nudge svg{animation:nudge .35s}
+  .tile.glow svg{animation:glow .45s ease-in-out 6 alternate}
+  @keyframes glow{from{filter:drop-shadow(0 0 0 rgba(255,209,102,0))}to{filter:drop-shadow(0 0 7px #ffc94d) brightness(1.1)}}
+  .hose{transition:transform .16s ease-out;transform-origin:50px 50px}
+  .faucet{position:absolute;left:0;width:var(--fw);height:var(--cell);z-index:3;pointer-events:none}
+  .faucet svg{width:100%;height:100%;display:block;overflow:visible}
+
+  /* 水管與花 */
+  .h1{fill:none;stroke:#4f8a45;stroke-width:30}
+  .h2{fill:none;stroke:#7cc260;stroke-width:21}
+  .h3{fill:none;stroke:#a8dc8c;stroke-width:7}
+  .wet .h3{stroke:#63c5f2;stroke-dasharray:11 8;animation:flow .55s linear infinite}
+  @keyframes flow{to{stroke-dashoffset:-19}}
+  .fwet{display:none}
+  .wet .fwet{display:inline}
+  .wet .fdry{display:none}
+  .fhead{transform-origin:50px 60px}
+  .wet .fwet .fhead{animation:bloom .5s cubic-bezier(.3,1.6,.6,1)}
+  @keyframes bloom{from{transform:scale(.5)}to{transform:scale(1)}}
+  .won .fwet .fhead{animation:dance .5s ease-in-out infinite alternate}
+  @keyframes dance{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+  .drop{animation:sp .45s ease-in-out infinite alternate}
+  .drop.d1{animation-delay:.15s}.drop.d2{animation-delay:.3s}
+  @keyframes sp{from{opacity:.25}to{opacity:1}}
+  .leaklayer{position:absolute;left:12px;top:12px;pointer-events:none;z-index:4}
+  .leaklayer svg{display:block;width:100%;height:100%;overflow:visible}
+  .gush{transform-box:fill-box;transform-origin:0 50%;animation:gushp .45s ease-in-out infinite alternate}
+  @keyframes gushp{from{transform:scale(.8,1)}to{transform:scale(1.12,1)}}
+  .fly{animation:fly .9s linear infinite}
+  @keyframes fly{0%{transform:translate(0,0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translate(14px,var(--dy)) scale(1);opacity:0}}
+  .sprayg{display:none}
+  .spray .sprayg{display:inline}
+  .handle{transform-origin:46px 16px}
+  .won .handle{animation:spin .8s ease-in-out 2}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* 教學：小水壺的對話框、要點的水管 */
+  .guide{display:none;align-items:center;gap:8px;width:min(100%,380px);margin:6px 0 10px}
+  .guide svg{width:68px;height:54px;flex:none;overflow:visible;animation:bob 1.2s ease-in-out infinite alternate}
+  .bubble{position:relative;flex:1;min-height:84px;display:flex;align-items:center;background:#fff;border:2.5px solid var(--line);border-radius:18px;padding:9px 12px;font-size:14.5px;line-height:1.55;color:var(--ink)}
+  .bubble b{color:#d9735a}
+  .bubble::before{content:"";position:absolute;left:-10px;top:50%;margin-top:-8px;border:8px solid transparent;border-right:10px solid var(--line);border-left:0}
+  .bubble::after{content:"";position:absolute;left:-6.5px;top:50%;margin-top:-6px;border:6px solid transparent;border-right:8px solid #fff;border-left:0}
+  .tile.target{box-shadow:inset 0 0 0 4px #ffc94d;z-index:1}
+  .tile.target::before,.tile.target::after{content:"";position:absolute;left:50%;top:50%;width:46%;height:46%;border-radius:50%;border:4px solid #ff9f43;pointer-events:none;z-index:2;opacity:0;animation:ripple 1.3s ease-out infinite}
+  .tile.target::after{animation-delay:.65s}
+  @keyframes ripple{0%{transform:translate(-50%,-50%) scale(.5);opacity:.95}100%{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+
+  .tools{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap;justify-content:center}
+
+  .modal{position:fixed;inset:0;background:rgba(107,74,58,.35);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
+  .modal.on{display:flex}
+  .panel{
+    background:var(--card);border:3px solid var(--line);border-radius:28px;padding:22px 22px 24px;
+    text-align:center;max-width:330px;width:100%;box-shadow:0 8px 0 var(--line);
+    animation:pop .35s cubic-bezier(.3,1.6,.6,1);
+  }
+  @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  .panel h2{color:#d9735a;letter-spacing:3px;font-size:26px;margin:6px 0}
+  .panel p{color:var(--sub);line-height:1.7;margin-bottom:16px}
+  .panel .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .stars{display:flex;gap:8px;justify-content:center;margin:4px 0 2px}
+  .stars svg{width:44px;height:44px}
+  .stars svg.pop{animation:starpop .45s cubic-bezier(.3,1.8,.6,1) both}
+  @keyframes starpop{from{transform:scale(0) rotate(-40deg)}to{transform:scale(1) rotate(0)}}
+  #winArt{width:190px;height:96px;overflow:visible}
+</style>
+</head>
+<body>
+
+<!-- 首頁 -->
+<section class="screen on" id="sTitle">
+  <svg class="hero" id="heroArt" viewBox="-6 -40 519 260"></svg>
+  <h1>澆花水管接接看</h1>
+  <p class="sub">花園的花都渴了，快把水管接好！</p>
+  <button class="btn" id="goMap">開始</button>
+  <div class="ver">版本 2026.12.11 16:43</div>
+</section>
+
+<!-- 地圖 -->
+<section class="screen" id="sMap">
+  <div class="mapwrap">
+    <svg id="mapSvg" viewBox="0 0 360 760"></svg>
+    <div class="mapfade top"></div><div class="mapfade bot"></div>
+    <div class="maphead"><div class="t1">花園小徑</div><div class="t2" id="mapProg"></div></div>
+    <div class="starpill"><svg viewBox="0 0 50 50"><path d="M25 4 L31 18 L46 19 L34 29 L38 44 L25 36 L12 44 L16 29 L4 19 L19 18Z" fill="#ffc94d" stroke="#e0a020" stroke-width="3.5" stroke-linejoin="round"/></svg><b id="starTotal">0</b></div>
+    <div class="mapfoot"><button class="btn ghost small" id="mapHome">回首頁</button><button class="btn small" id="mapBack">回到進度</button></div>
+  </div>
+</section>
+
+<!-- 遊戲 -->
+<section class="screen" id="sGame">
+  <div class="topbar">
+    <button class="btn ghost small" id="backMap">地圖</button>
+    <div class="lvname" id="lvName">第 1 關</div>
+    <button class="btn ghost small" id="resetBtn">重來</button>
+  </div>
+  <div class="inforow">
+    <div class="diff" id="diff"></div>
+    <div class="pill">轉了 <b id="tapNum">0</b> 下 / 目標 <span id="bestNum">0</span></div>
+  </div>
+  <div class="tip" id="tip"></div>
+  <div class="guide" id="guide"><svg viewBox="6 2 96 74" id="guideArt"></svg><div class="bubble"><span id="gtext"></span></div></div>
+  <div class="bedwrap">
+    <div class="faucet" id="faucet"><svg viewBox="0 0 95 100" id="faucetSvg"></svg></div>
+    <div class="bed"><div class="board" id="board"></div><div class="leaklayer" id="leakLayer"><svg id="leakSvg" viewBox="0 0 300 300"></svg></div></div>
+  </div>
+  <div class="tools">
+    <button class="btn ghost small" id="hintBtn">提示</button>
+  </div>
+</section>
+
+<div class="modal" id="winModal">
+  <div class="panel">
+    <svg id="winArt" viewBox="0 0 190 96"></svg>
+    <h2>花都喝飽了！</h2>
+    <div class="stars" id="winStars"></div>
+    <p id="winText"></p>
+    <div class="row">
+      <button class="btn ghost small" id="winRetry">重來</button>
+      <button class="btn" id="winNext">下一關</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id=>document.getElementById(id);
+const INK='#4b4566';
+const TOTAL=3000;
+const KEY='hose', OLD_KEYS=['hose-cleared','hose-stars','hose-hints-used'];
+
+/* ---------- 存檔 ---------- */
+function lsGet(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+/* 存檔：單一 key「hose」，格式 {v:1, c:已通關數, h:已用提示數, s:星數字串}。
+   s 每個字元是一關的星數(0~3)，由第 1 關起，尾端的 0 不存。 */
+let cleared=0, hintsUsed=0, starsRec={};
+(function loadSave(){
+  const d=lsGet(KEY,null);
+  if(d&&typeof d==='object'){
+    cleared=Math.min(TOTAL,d.c|0); hintsUsed=d.h|0;
+    const t=typeof d.s==='string'?d.s:''; for(let i=0;i<t.length;i++){ const n=+t[i]; if(n>0) starsRec[i]=n; }
+    return;
+  }
+  /* 舊格式（三個 key）：讀到後轉成新格式，並清掉舊 key */
+  const oc=lsGet(OLD_KEYS[0],null), os=lsGet(OLD_KEYS[1],null), oh=lsGet(OLD_KEYS[2],null);
+  if(oc==null&&os==null&&oh==null) return;
+  cleared=Math.min(TOTAL,oc|0); hintsUsed=oh|0;
+  if(os&&typeof os==='object') for(const k in os){ const n=os[k]|0; if(n>0&&n<=3) starsRec[k|0]=n; }
+  saveGame(); try{ OLD_KEYS.forEach(k=>localStorage.removeItem(k)); }catch(e){}
+})();
+function saveGame(){
+  let m=-1; for(const k in starsRec) if(+k>m) m=+k;
+  let t=''; for(let i=0;i<=m;i++) t+=(starsRec[i]|0);
+  lsSet(KEY,{v:1,c:cleared,h:hintsUsed,s:t});
+}
+function hintsLeft(){ return Math.max(0, 3 + Math.floor(cleared/5) - hintsUsed); }
+
+/* ---------- 方向（上右下左） ---------- */
+const N=1,E=2,S=4,W=8;
+const DIRS=[[N,-1,0,S],[E,0,1,W],[S,1,0,N],[W,0,-1,E]];
+const rot1=m=>((m<<1)|(m>>3))&15;
+function rotK(m,k){ k=((k%4)+4)%4; for(let i=0;i<k;i++) m=rot1(m); return m; }
+const bits=m=>(m&1)+(m>>1&1)+(m>>2&1)+(m>>3&1);
+const period=m=>rot1(m)===m?1:rotK(m,2)===m?2:4;
+function mulberry(a){ return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+
+/* ---------- 花的顏色 ---------- */
+const FCOL=[
+  {p:'#f48fa8',d:'#d9c0c4'},{p:'#ffcf5c',d:'#ddd2ad'},{p:'#b99ae6',d:'#cbc3d6'},
+  {p:'#ff9f6b',d:'#dcc6b6'},{p:'#ef6f6c',d:'#d8b9b6'},{p:'#7fc3ec',d:'#c0cdd6'}
+];
+
+/* ---------- 圖案 ---------- */
+const EDGE={1:[50,0],2:[100,50],4:[50,100],8:[0,50]};
+function hosePath(m){
+  const ds=[1,2,4,8].filter(b=>m&b);
+  if(ds.length===2){
+    const [a,b]=ds.map(d=>EDGE[d]);
+    if(m===5||m===10) return `M${a[0]} ${a[1]} L${b[0]} ${b[1]}`;
+    return `M${a[0]} ${a[1]} Q50 50 ${b[0]} ${b[1]}`;
+  }
+  return ds.map(d=>`M${EDGE[d][0]} ${EDGE[d][1]} L50 50`).join(' ');
+}
+function hoseArt(m){
+  const d=hosePath(m);
+  let s=`<path d="${d}" class="h1"/><path d="${d}" class="h2"/><path d="${d}" class="h3"/>`;
+  if(bits(m)>=3) s+=`<circle cx="50" cy="50" r="16" fill="#f2c14e" stroke="#d49a2a" stroke-width="3"/><circle cx="50" cy="50" r="6" fill="#d49a2a"/>`;
+  return s;
+}
+function petals(cx,cy,rr,r,fill){
+  let s='';
+  for(let a=0;a<360;a+=60){ const t=a*Math.PI/180; s+=`<circle cx="${(cx+rr*Math.cos(t)).toFixed(1)}" cy="${(cy+rr*Math.sin(t)).toFixed(1)}" r="${r}" fill="${fill}"/>`; }
+  return s;
+}
+function flowerArt(c){
+  const wet=`<g class="fwet"><g class="fhead">
+      <path d="M50 66 V44" stroke="#5fae4e" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cx="33" cy="57" rx="9" ry="4.4" fill="#79c262" transform="rotate(-22 33 57)"/>
+      <ellipse cx="67" cy="57" rx="9" ry="4.4" fill="#79c262" transform="rotate(22 67 57)"/>
+      <g transform="translate(0 3) translate(50 28) scale(1.35) translate(-50 -28)">
+      ${petals(50,28,11.5,8.8,c.p)}
+      <circle cx="50" cy="28" r="10.5" fill="#ffe08a"/>
+      <circle cx="46.2" cy="26.5" r="1.9" fill="${INK}"/><circle cx="53.8" cy="26.5" r="1.9" fill="${INK}"/>
+      <path d="M46.6 31 q3.4 3 6.8 0" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="42.4" cy="31" rx="2.4" ry="1.5" fill="#f7a9a0"/><ellipse cx="57.6" cy="31" rx="2.4" ry="1.5" fill="#f7a9a0"/>
+      </g>
+    </g></g>`;
+  const dry=`<g class="fdry"><g transform="rotate(32 50 62)">
+      <path d="M50 62 Q47 48 50 38" fill="none" stroke="#9cb77e" stroke-width="4.5" stroke-linecap="round"/>
+      <ellipse cx="43" cy="54" rx="7" ry="3.5" fill="#a9c08c" transform="rotate(20 43 54)"/>
+      <g transform="translate(50 30) scale(1.35) translate(-50 -30)">
+      ${petals(50,30,10,7.4,c.d)}
+      <circle cx="50" cy="30" r="9.5" fill="#e8dcb4"/>
+      <circle cx="46.6" cy="29" r="1.7" fill="${INK}"/><circle cx="53.4" cy="29" r="1.7" fill="${INK}"/>
+      <path d="M47 34.2 q3 -2.4 6 0" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+      </g>
+    </g>
+    <path d="M30 22 q-3 5 0 7 q3 -2 0 -7Z" fill="#8fd0f2"/></g>`;
+  const pot=`<ellipse cx="50" cy="94" rx="19" ry="4" fill="rgba(0,0,0,.12)"/>
+    <path d="M34 66 H66 L62 91 Q61.5 94 58.5 94 H41.5 Q38.5 94 38 91Z" fill="#e48c5e"/>
+    <rect x="30" y="59" width="40" height="11" rx="5" fill="#d4784c"/>
+    <path d="M40 78 h20" stroke="#f0a77d" stroke-width="3" stroke-linecap="round"/>`;
+  return wet+dry+pot;
+}
+function faucetArt(){
+  return `<rect x="4" y="-34" width="26" height="168" rx="9" fill="#b07d55"/>
+    <path d="M11 -20 v30 M22 20 v26 M12 62 v34 M22 100 v24" stroke="#9a6a45" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="24" y="40" width="60" height="20" rx="4" fill="#c9c3d2"/>
+    <path d="M80 50 H95" class="h1"/><path d="M80 50 H95" class="h2"/><path d="M80 50 H95" class="h3"/>
+    <rect x="74" y="33" width="10" height="34" rx="4" fill="#f2c14e" stroke="#d49a2a" stroke-width="2.5"/>
+    <rect x="42" y="16" width="8" height="20" rx="3" fill="#a9a2b5"/>
+    <g class="handle"><circle cx="46" cy="16" r="13" fill="#e7a39a" stroke="#c9786a" stroke-width="3"/>
+      <path d="M46 6 V26 M36 16 H56" stroke="#c9786a" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="46" cy="16" r="4" fill="#fff"/></g>
+    <circle cx="48" cy="50" r="19" fill="#ddd8e4" stroke="#b5aec0" stroke-width="3"/>
+    <circle cx="42" cy="48" r="2.6" fill="${INK}"/><circle cx="54" cy="48" r="2.6" fill="${INK}"/>
+    <path d="M44 54 q4 3.5 8 0" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+    <ellipse cx="36" cy="54" rx="3.2" ry="2" fill="#f7a9a0"/><ellipse cx="60" cy="54" rx="3.2" ry="2" fill="#f7a9a0"/>
+    <g class="sprayg">${gushArt(95,50,0)}</g>`;
+}
+/* 漏水：從水管開口噴出一片水花，還有水滴往外飛。ang：0 右、90 下、180 左、-90 上 */
+function gushArt(x,y,ang){
+  const d="M0 -7 C2 -12 6 -17 10 -20 A7 7 0 0 1 20 -17 C19 -12 16 -8 12.5 -5.5 C17 -7 20 -8 22 -8 A8 8 0 0 1 22 8 C20 8 17 7 12.5 5.5 C16 8 19 12 20 17 A7 7 0 0 1 10 20 C6 17 2 12 0 7";
+  return `<g transform="translate(${x} ${y}) rotate(${ang})"><g class="gush"><path d="${d}Z" fill="#a8e0fa"/><path d="${d}" fill="none" stroke="#5bb8e8" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g></g>`;
+}
+const LEAKPOS={1:[50,0,-90],2:[100,50,0],4:[50,100,90],8:[0,50,180]};
+function leakLayerArt(leaks){
+  let out='';
+  for(const k in leaks){ const r=Math.floor(k/L.n), c=k%L.n;
+    out+=`<g transform="translate(${c*100} ${r*100})">${leaks[k].map(d=>{ const [x,y,a]=LEAKPOS[d]; return gushArt(x,y,a); }).join('')}</g>`; }
+  return out;
+}
+const PIN=`<g transform="translate(15 15)"><circle r="9" fill="#ffd166" stroke="#e0a020" stroke-width="2.5"/><path d="M-4 0 l3 3.5 l5 -7" fill="none" stroke="#a8740e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+function canArt(){
+  return `<path d="M68 34 L92 16 L96 21 L74 44Z" fill="#7fb8de"/>
+    <ellipse cx="94" cy="18" rx="5" ry="8" fill="#5aa9d6" transform="rotate(-35 94 18)"/>
+    <path d="M24 26 Q24 10 42 10 Q60 10 60 26" fill="none" stroke="#5aa9d6" stroke-width="7" stroke-linecap="round"/>
+    <rect x="14" y="22" width="58" height="50" rx="15" fill="#8cc4ec"/>
+    <rect x="14" y="58" width="58" height="14" rx="7" fill="#7fb8de"/>
+    <circle cx="35" cy="43" r="3.2" fill="${INK}"/><circle cx="51" cy="43" r="3.2" fill="${INK}"/>
+    <path d="M38 50 q5 4.5 10 0" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
+    <ellipse cx="27" cy="50" rx="4" ry="2.6" fill="#f7a9a0"/><ellipse cx="59" cy="50" rx="4" ry="2.6" fill="#f7a9a0"/>`;
+}
+function starSVG(on){ return `<svg viewBox="0 0 50 50"><path d="M25 4 L31 18 L46 19 L34 29 L38 44 L25 36 L12 44 L16 29 L4 19 L19 18Z" fill="${on?'#ffc94d':'#eadccb'}" stroke="${on?'#e0a020':'#dccab4'}" stroke-width="3" stroke-linejoin="round"/></svg>`; }
+
+/* ---------- 關卡（每關用固定種子產生，所有人都一樣） ---------- */
+const TIERS=[{name:'入門',color:'#8cc66a'},{name:'簡單',color:'#d8b23a'},{name:'中等',color:'#f0a04b'},{name:'偏難',color:'#e8876c'},{name:'困難',color:'#c9605a'}];
+const SIZES=[3,4,5,6,7], BRANCH=[.8,.75,.7,.66,.62];
+const cache=new Map();
+function levelData(lv){
+  if(cache.has(lv)) return cache.get(lv);
+  if(lv===0){
+    /* 第 1 關：教學。3x3，只有 5 根水管、2 朵花。要轉：水龍頭旁 1 下、中間 2 下、岔口 1 下，岔口一開始還會漏水 */
+    const sol=[10,12,0,0,7,8,0,1,0], rot0=[1,2,0,0,3,0,0,0,0], fc=[-1,-1,-1,-1,-1,0,-1,1,-1];
+    const T={lv,tier:0,n:3,src:0,sol,rot0,fc,best:4,flowers:2,tutorial:true};
+    cache.set(0,T); return T;
+  }
+  const rand=mulberry(lv*7919+104729);
+  let tier;
+  if(lv<5) tier=[0,0,1,1,1][lv];
+  else{
+    const wts=lv<30?[1,3,3,1,0]:lv<120?[1,2,3,2,1]:[1,2,3,3,2];
+    let t=rand()*wts.reduce((a,b)=>a+b,0); tier=0;
+    while(t>=wts[tier]){ t-=wts[tier]; tier++; }
+  }
+  const n=SIZES[tier], cnt=n*n, p=BRANCH[tier];
+  const src=Math.floor(rand()*n)*n;
+  const sol=new Array(cnt).fill(0), vis=new Uint8Array(cnt);
+  vis[src]=1; const act=[src];
+  while(act.length){
+    const ai=rand()<p?act.length-1:Math.floor(rand()*act.length);
+    const c=act[ai], r=Math.floor(c/n), col=c%n, opts=[];
+    for(const [b,dr,dc,o] of DIRS){ const nr=r+dr,nc=col+dc; if(nr<0||nr>=n||nc<0||nc>=n) continue; const ni=nr*n+nc; if(!vis[ni]) opts.push([b,ni,o]); }
+    if(!opts.length){ act.splice(ai,1); continue; }
+    const [b,ni,o]=opts[Math.floor(rand()*opts.length)];
+    sol[c]|=b; sol[ni]|=o; vis[ni]=1; act.push(ni);
+  }
+  sol[src]|=W;
+  const fc=sol.map(m=>bits(m)===1?Math.floor(rand()*FCOL.length):-1);
+  const gentle=lv<5;
+  const rot0=sol.map(m=>{ const P=period(m); if(P===1) return 0; if(gentle) return rand()<0.3?0:P-1; return rand()<0.12?0:1+Math.floor(rand()*3); });
+  const need=(i)=>{ const P=period(sol[i]); return (P-rot0[i]%P)%P; };
+  let best=0; for(let i=0;i<cnt;i++) best+=need(i);
+  const want=Math.ceil(cnt*(gentle?.35:.45)); let guard=0;
+  while(best<want && guard++<300){ const i=Math.floor(rand()*cnt), P=period(sol[i]); if(P>1 && need(i)===0){ rot0[i]=gentle?P-1:1; best+=need(i); } }
+  const L={lv,tier,n,src,sol,rot0,fc,best,flowers:fc.filter(x=>x>=0).length};
+  cache.set(lv,L);
+  return L;
+}
+function diffBadge(t){
+  const T=TIERS[t];
+  return `<span class="dname" style="color:${T.color}">${T.name}</span><span class="ddots">${[0,1,2,3,4].map(k=>`<i style="${k<=t?'background:'+T.color:''}"></i>`).join('')}</span>`;
+}
+function starsFor(t,b){ return t<=b?3:t<=b+Math.max(3,Math.ceil(b*.4))?2:1; }
+
+/* ---------- 水流 ---------- */
+function computeWater(rot){
+  const n=L.n, cnt=n*n, pipes=L.sol.filter(m=>m).length, cur=L.sol.map((m,i)=>rotK(m,rot[i]));
+  const wet=new Uint8Array(cnt), leaks={};
+  const srcOk=!!(cur[L.src]&W);
+  if(!srcOk) return {wet,leaks,srcOk,ok:false,count:0};
+  wet[L.src]=1; const q=[L.src]; let bad=0, count=1;
+  while(q.length){
+    const c=q.pop(), r=Math.floor(c/n), col=c%n;
+    for(const [b,dr,dc,o] of DIRS){
+      if(!(cur[c]&b)) continue;
+      if(c===L.src && b===W) continue;
+      const nr=r+dr, nc=col+dc, ni=nr*n+nc;
+      if(nr>=0&&nr<n&&nc>=0&&nc<n&&(cur[ni]&o)){ if(!wet[ni]){ wet[ni]=1; count++; q.push(ni); } }
+      else { (leaks[c]=leaks[c]||[]).push(b); bad++; }
+    }
+  }
+  return {wet,leaks,srcOk,ok:count===pipes&&bad===0,count};
+}
+
+/* ---------- 遊戲 ---------- */
+let cur=0, L=null, rot=[], taps=0, solved=false, locked=new Set(), tiles=[], waterTimer=null;
+function setTip(t,cls){ const el=$('tip'); el.textContent=t; el.className='tip'+(cls?' '+cls:''); }
+
+function needTurn(i){ const P=period(L.sol[i]); return (P-rot[i]%P)%P; }
+function tutTarget(){ for(const i of [0,1,4]) if(needTurn(i)>0) return i; return -1; }
+function updateGuide(){
+  const tg=tutTarget();
+  tiles.forEach((t,i)=>t.el.classList.toggle('target',i===tg));
+  let h;
+  if(tg===0) h='歡迎來到花園！花都渴了，要把水龍頭的水接到<b>每一朵花</b>。先點一下<b>亮亮的水管</b>，它就會轉一格。';
+  else if(tg===1) h=needTurn(1)>1?'水流到這裡就斷了。這根水管要轉 <b>2 下</b>才接得上，點點看！':'再轉<b>一下</b>就接上了！';
+  else if(tg===4) h='花喝到水了！不過看到<b>水滴</b>了嗎？水滴就是<b>漏水</b>，水管的開口沒接到別的水管就會漏。點這根，讓水也流到另一朵花。';
+  else h='全部接好，<b>一滴水都沒漏</b>，花都喝飽了！';
+  $('gtext').innerHTML=h;
+}
+function startLevel(i){
+  cur=i; L=levelData(i); rot=L.rot0.slice(); taps=0; solved=false; locked=new Set();
+  // 保險：開場不能剛好已經接好
+  if(computeWater(rot).ok){ const k=L.sol.findIndex(m=>period(m)>1); rot[k]++; }
+  $('lvName').textContent=`第 ${i+1} 關`;
+  $('diff').innerHTML=diffBadge(L.tier);
+  $('bestNum').textContent=L.best;
+  $('tip').style.display=L.tutorial?'none':'';
+  $('guide').style.display=L.tutorial?'flex':'none';
+  $('hintBtn').style.display=L.tutorial?'none':'';
+  show('sGame');
+  buildBoard();
+  applyWater();
+  updateHud();
+}
+function buildBoard(){
+  const b=$('board'); b.innerHTML=''; b.classList.remove('won');
+  b.style.setProperty('--n',L.n);
+  const ll=$('leakLayer'); ll.style.width=ll.style.height=`calc(var(--cell) * ${L.n})`;
+  $('leakSvg').setAttribute('viewBox',`0 0 ${L.n*100} ${L.n*100}`); $('leakSvg').innerHTML='';
+  const f=$('faucet'); f.classList.remove('won');
+  f.style.top=`calc(12px + var(--cell) * ${Math.floor(L.src/L.n)})`;
+  tiles=[];
+  for(let i=0;i<L.n*L.n;i++){
+    const r=Math.floor(i/L.n), c=i%L.n, m=L.sol[i];
+    const d=document.createElement('div');
+    d.className='tile'+((r+c)%2?' alt':'');
+    d.innerHTML=`<svg viewBox="0 0 100 100"><g class="hose" style="transform:rotate(${rot[i]*90}deg)">${hoseArt(m)}</g><g class="leak"></g>${L.fc[i]>=0?flowerArt(FCOL[L.fc[i]]):''}<g class="pin"></g></svg>`;
+    d.addEventListener('pointerdown',e=>{ e.preventDefault(); tapTile(i); });
+    b.appendChild(d);
+    tiles.push({el:d, hose:d.querySelector('.hose'), leak:d.querySelector('.leak'), pin:d.querySelector('.pin')});
+  }
+  fitScreen();
+}
+function updateHud(){
+  $('tapNum').textContent=taps;
+  $('hintBtn').textContent=`提示（${hintsLeft()}）`;
+}
+function tapTile(i){
+  if(solved) return;
+  const t=tiles[i];
+  if(L.tutorial && tutTarget()!==i){ t.el.classList.remove('nudge'); void t.el.offsetWidth; t.el.classList.add('nudge'); return; }
+  if(locked.has(i)){ t.el.classList.remove('nudge'); void t.el.offsetWidth; t.el.classList.add('nudge'); return; }
+  t.el.classList.remove('glow');
+  rot[i]++; taps++;
+  t.hose.style.transform=`rotate(${rot[i]*90}deg)`;
+  updateHud();
+  clearTimeout(waterTimer); waterTimer=setTimeout(applyWater,170);
+}
+function applyWater(){
+  if(!L) return;
+  const w=computeWater(rot);
+  tiles.forEach((t,i)=>{
+    t.el.classList.toggle('wet',!!w.wet[i]);
+  });
+  $('leakSvg').innerHTML=leakLayerArt(w.leaks);
+  const f=$('faucet'); f.classList.toggle('wet',w.srcOk); f.classList.toggle('spray',!w.srcOk);
+  if(solved) return;
+  if(w.ok){ win(); return; }
+  if(L.tutorial){ updateGuide(); return; }
+  let got=0; L.fc.forEach((x,i)=>{ if(x>=0&&w.wet[i]) got++; });
+  if(cur===0 && taps===0) setTip('點一下水管就會轉動，把水送到每一朵花');
+  else if(!w.srcOk) setTip('水龍頭的水噴出來了，先把旁邊的水管對好','bad');
+  else if(got===L.flowers) setTip('花都喝到水了，可是還有地方在漏水');
+  else setTip(`喝到水的花：${got} / ${L.flowers}`);
+}
+function hint(){
+  if(solved) return;
+  if(hintsLeft()<=0){ setTip('提示用完了，每過 5 關會再得到 1 次','bad'); return; }
+  const n=L.n, wrong=[];
+  for(let i=0;i<n*n;i++){ const P=period(L.sol[i]); if(!locked.has(i) && rot[i]%P!==0) wrong.push(i); }
+  if(!wrong.length) return;
+  const w=computeWater(rot);
+  const near=wrong.filter(i=>{
+    if(i===L.src) return true;
+    const r=Math.floor(i/n), c=i%n;
+    return DIRS.some(([b,dr,dc])=>{ const nr=r+dr,nc=c+dc; return nr>=0&&nr<n&&nc>=0&&nc<n&&w.wet[nr*n+nc]; });
+  });
+  const pool=near.length?near:wrong, i=pool[Math.floor(Math.random()*pool.length)];
+  hintsUsed++; saveGame();
+  const P=period(L.sol[i]); rot[i]+=(P-rot[i]%P)%P;
+  const t=tiles[i]; t.hose.style.transform=`rotate(${rot[i]*90}deg)`;
+  locked.add(i); t.pin.innerHTML=PIN;
+  t.el.classList.remove('glow'); void t.el.offsetWidth; t.el.classList.add('glow');
+  updateHud();
+  clearTimeout(waterTimer); waterTimer=setTimeout(()=>{ applyWater(); if(!solved) setTip('發光的水管幫你轉好了，打勾的不能再轉'); },200);
+}
+function win(){
+  solved=true;
+  $('board').classList.add('won'); $('faucet').classList.add('won');
+  setTip('花都喝到水了！','good');
+  if(L.tutorial) updateGuide();
+  const s=starsFor(taps,L.best);
+  if((starsRec[cur]|0)<s){ starsRec[cur]=s; saveGame(); }
+  if(cur===cleared && cleared<TOTAL){ cleared++; saveGame(); }
+  updateHud();
+  setTimeout(()=>{
+    const last=cur===TOTAL-1, st=$('winStars'); st.innerHTML='';
+    for(let k=0;k<3;k++){ st.insertAdjacentHTML('beforeend',starSVG(k<s)); const sv=st.lastElementChild; if(k<s){ sv.classList.add('pop'); sv.style.animationDelay=(k*.18)+'s'; } }
+    $('winText').innerHTML = taps<=L.best ? `轉了 ${taps} 下，最少次數過關！` : `轉了 ${taps} 下（最少 ${L.best} 下）`;
+    if(last) $('winText').innerHTML+='<br>全部關卡都完成了！';
+    $('winNext').style.display=last?'none':'';
+    $('winModal').classList.add('on');
+  },1200);
+}
+
+/* ---------- 地圖 ---------- */
+function pathD(pts){
+  let d=`M${pts[0][0]} ${pts[0][1]}`;
+  for(let i=0;i<pts.length-1;i++){
+    const p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(pts.length-1,i+2)];
+    const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6], c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];
+    d+=` C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${p2[0]} ${p2[1]}`;
+  }
+  return d;
+}
+const DECOR={
+  tree:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="4" rx="24" ry="6" fill="rgba(0,0,0,.1)"/><rect x="-6" y="-22" width="12" height="26" rx="4" fill="#a7805f"/><circle cx="0" cy="-40" r="24" fill="#8cc27a"/><circle cx="-13" cy="-30" r="14" fill="#9bcd88"/><circle cx="11" cy="-48" r="11" fill="#a8d796"/></g>`,
+  bush:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="3" rx="22" ry="5" fill="rgba(0,0,0,.08)"/><circle cx="-11" cy="-8" r="11" fill="#8cc27a"/><circle cx="10" cy="-9" r="12" fill="#9bcd88"/><circle cx="0" cy="-15" r="11" fill="#a8d796"/><circle cx="-4" cy="-12" r="2.5" fill="#f48fa8"/><circle cx="8" cy="-6" r="2.5" fill="#ffcf5c"/></g>`,
+  flower:(x,y,s,k)=>`<g class="wet" transform="translate(${x-25*s} ${y-47*s}) scale(${.5*s})">${flowerArt(FCOL[k%FCOL.length])}</g>`,
+  can:(x,y,s)=>`<g transform="translate(${x-20*s} ${y-30*s}) scale(${.4*s})">${canArt()}</g>`,
+  fence:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><rect x="-24" y="-20" width="48" height="5" rx="2" fill="#d9b48a"/><rect x="-24" y="-9" width="48" height="5" rx="2" fill="#d9b48a"/>${[-20,-6,8,20].map(v=>`<path d="M${v-4} 2 V-26 L${v} -31 L${v+4} -26 V2Z" fill="#ecd2b0" stroke="#c9a074" stroke-width="2"/>`).join('')}</g>`
+};
+const DECOR_KINDS=['tree','bush','bush','flower','flower','flower','can','fence'];
+function lockIcon(){ return `<path d="M-7 -4 V-9 a7 7 0 0 1 14 0 V-4" fill="none" stroke="#8f857a" stroke-width="3.5"/><rect x="-10" y="-5" width="20" height="15" rx="4" fill="#8f857a"/><circle cx="0" cy="2" r="2.5" fill="#d9d2c8"/>`; }
+function miniStars(n){ let s=''; for(let k=0;k<3;k++) s+=`<g transform="translate(${(k-1)*15} 0) scale(.28)"><path d="M25 4 L31 18 L46 19 L34 29 L38 44 L25 36 L12 44 L16 29 L4 19 L19 18Z" transform="translate(-25 -25)" fill="${k<n?'#ffc94d':'#e6ddd2'}" stroke="${k<n?'#e0a020':'#d4c6b6'}" stroke-width="4" stroke-linejoin="round"/></g>`; return s; }
+
+/* 整條小徑：第 j 關在世界座標 nodeY(j)，畫面用 viewBox 上下捲動 */
+const VIEW_H=760, GAP=115, XS=[180,255,125,240,155];
+let mapOff=0, rA=0, rB=0, mapAnim=null, mapDrag=null, focusLv=0;
+const maxShow=()=>Math.min(TOTAL-1, Math.min(cleared,TOTAL-1)+2);
+const worldH=()=>600+maxShow()*GAP;
+const nodeY=j=>worldH()-260-j*GAP;
+const nodeX=j=>j<0?200:XS[j%5];
+const mapMaxOff=()=>worldH()-VIEW_H;
+function centerOff(lv){ return Math.max(0,Math.min(mapMaxOff(), nodeY(lv)-VIEW_H*.55)); }
+
+function renderMap(){
+  const H=worldH(), top=nodeY(maxShow()), bg='#eaf3df';
+  rA=mapOff-500; rB=mapOff+VIEW_H+500;
+  const curLv=Math.min(cleared,TOTAL-1);
+  const jlo=Math.max(0,Math.floor((nodeY(0)-rB)/GAP)-1), jhi=Math.min(maxShow()+1,Math.ceil((nodeY(0)-rA)/GAP)+1);
+  let s=`<defs>
+    <linearGradient id="fogTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset=".5" stop-color="${bg}" stop-opacity=".95"/><stop offset="1" stop-color="${bg}" stop-opacity="0"/></linearGradient>
+    <filter id="blur"><feGaussianBlur stdDeviation="9"/></filter>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="2" fill="#d6e8c4"/></pattern>
+  </defs>
+  <rect y="${rA}" width="360" height="${rB-rA}" fill="#eef6e5"/><rect y="${rA}" width="360" height="${rB-rA}" fill="url(#dots)"/>`;
+  // 小徑
+  const pts=[];
+  const plo=Math.max(-1,jlo-2), phi=Math.min(maxShow()+4,jhi+2);
+  if(plo===-1) pts.push([200,H+120]);
+  for(let j=plo;j<=phi;j++) pts.push(j<0?[200,nodeY(0)+170]:[nodeX(j),nodeY(j)]);
+  const d=pathD(pts);
+  s+=`<path d="${d}" fill="none" stroke="#c9a77c" stroke-width="64" stroke-linecap="round"/>`;
+  s+=`<path d="${d}" fill="none" stroke="#e6cfa8" stroke-width="54" stroke-linecap="round"/>`;
+  s+=`<path d="${d}" fill="none" stroke="#f4e5c8" stroke-width="12" stroke-dasharray="2 22" stroke-linecap="round"/>`;
+  // 裝飾（每一排用固定種子，捲動時位置不會變）
+  const items=[];
+  for(let k=Math.floor(rA/66);k*66<=rB;k++){
+    const y=k*66; if(y<top-200||y>H-40) continue;
+    const rand=mulberry(k*7919+31);
+    for(const side of [0,1]){
+      if(rand()<0.2){ rand(); rand(); rand(); rand(); continue; }
+      const x= side===0 ? 24+rand()*46 : 292+rand()*44;
+      const kind=DECOR_KINDS[Math.floor(rand()*DECOR_KINDS.length)];
+      items.push({x,yy:y+rand()*20-10,kind,sc:.85+rand()*.3,k:Math.floor(rand()*100)});
+    }
+  }
+  items.sort((a,b)=>a.yy-b.yy).forEach(it=>s+=DECOR[it.kind](it.x,it.yy,it.sc,it.k));
+  // 入口
+  s+=`<g transform="translate(250 ${nodeY(0)+120})"><rect x="-3" y="-30" width="6" height="34" fill="#a7805f"/><rect x="-28" y="-46" width="56" height="22" rx="6" fill="#8cc27a" stroke="#5a9e4b" stroke-width="3"/><text y="-30" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">花園</text></g>`;
+  // 關卡
+  for(let lv=jlo;lv<=jhi;lv++){
+    if(lv>=TOTAL) break;
+    const x=nodeX(lv), y=nodeY(lv);
+    const T=TIERS[levelData(lv).tier];
+    const state= lv<cleared ? 'done' : lv===curLv ? 'now' : 'lock';
+    if(state==='done') s+=`<g transform="translate(${x} ${y+48})">${miniStars(starsRec[lv]|0)}</g>`;
+    else s+=`<g transform="translate(${x} ${y+48})"><rect x="-26" y="-11" width="52" height="22" rx="11" fill="#fff" stroke="${T.color}" stroke-width="2.5"/><text y="5" text-anchor="middle" font-size="12.5" font-weight="bold" fill="${T.color}">${T.name}</text></g>`;
+    const fs=lv+1>=1000;
+    if(state==='now'){
+      s+=`<g transform="translate(${x} ${y})"><g class="node" data-lv="${lv}">
+        <rect x="-36" y="-36" width="72" height="72" rx="22" fill="#ffb48f" class="pulse"/>
+        <rect x="-36" y="-36" width="72" height="72" rx="22" fill="#e8876c" stroke="#fff" stroke-width="5"/>
+        <text y="8" text-anchor="middle" font-size="${fs?19:24}" font-weight="bold" fill="#fff">${lv+1}</text></g></g>
+      <g transform="translate(${x+(x<180?40:-82)} ${y-40})"><g class="bob"><g transform="scale(.44)">${canArt()}</g></g></g>`;
+    }else if(state==='done'){
+      s+=`<g transform="translate(${x} ${y})"><g class="node" data-lv="${lv}">
+        <rect x="-30" y="-30" width="60" height="60" rx="18" fill="#bfe2c4" stroke="#fff" stroke-width="5"/>
+        <rect x="-30" y="-30" width="60" height="60" rx="18" fill="none" stroke="#6fb27a" stroke-width="2"/>
+        <text y="6" text-anchor="middle" font-size="${fs?16:20}" font-weight="bold" fill="#4f8a58">${lv+1}</text></g></g>`;
+    }else{
+      s+=`<g transform="translate(${x} ${y})"><g class="node lock" data-lv="${lv}">
+        <rect x="-30" y="-30" width="60" height="60" rx="18" fill="#e3e6da" stroke="#fff" stroke-width="5"/>
+        <g transform="translate(0 -4)">${lockIcon()}</g>
+        <text y="22" text-anchor="middle" font-size="11" font-weight="bold" fill="#9a9086">${lv+1}</text></g></g>`;
+    }
+  }
+  // 霧：只蓋在還沒開放的地方
+  if(rA<top){
+    s+=`<rect x="0" y="${rA}" width="360" height="${top-150-rA}" fill="${bg}"/>
+      <rect x="0" y="${top-150}" width="360" height="130" fill="url(#fogTop)"/>
+      <g filter="url(#blur)" fill="${bg}" opacity=".9"><g class="drift1"><ellipse cx="60" cy="${top-110}" rx="80" ry="30"/><ellipse cx="270" cy="${top-125}" rx="90" ry="32"/><ellipse cx="170" cy="${top-150}" rx="120" ry="34"/></g></g>`;
+  }
+  $('mapSvg').innerHTML=s;
+}
+function setMapOff(v){
+  mapOff=Math.max(0,Math.min(mapMaxOff(),v));
+  $('mapSvg').setAttribute('viewBox',`0 ${mapOff} 360 ${VIEW_H}`);
+  if(mapOff<rA+150||mapOff+VIEW_H>rB-150) renderMap();
+  const cy=nodeY(Math.min(cleared,TOTAL-1));
+  $('mapBack').classList.toggle('hide', cy>mapOff+90 && cy<mapOff+VIEW_H-120);
+}
+function stopMapAnim(){ if(mapAnim){ cancelAnimationFrame(mapAnim); mapAnim=null; } }
+function mapGlide(v){
+  stopMapAnim(); let last=performance.now();
+  const step=now=>{ const dt=Math.min(40,now-last); last=now; setMapOff(mapOff+v*dt); v*=Math.pow(.95,dt/16);
+    if(Math.abs(v)>.02 && mapOff>0 && mapOff<mapMaxOff()) mapAnim=requestAnimationFrame(step); else mapAnim=null; };
+  mapAnim=requestAnimationFrame(step);
+}
+function mapScrollTo(target){
+  stopMapAnim(); const from=mapOff, t0=performance.now(), dur=500;
+  const step=now=>{ const k=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-k,3); setMapOff(from+(target-from)*e); mapAnim=k<1?requestAnimationFrame(step):null; };
+  mapAnim=requestAnimationFrame(step);
+}
+function mapTap(nd){
+  if(!nd) return;
+  if(nd.classList.contains('lock')){ nd.classList.remove('nudge'); void nd.getBBox(); nd.classList.add('nudge'); return; }
+  startLevel(+nd.dataset.lv);
+}
+(function(){
+  const svg=$('mapSvg');
+  svg.addEventListener('pointerdown',e=>{
+    stopMapAnim();
+    const now=performance.now();
+    mapDrag={id:e.pointerId,y:e.clientY,off:mapOff,moved:false,lastY:e.clientY,lastT:now,v:0,target:e.target};
+    try{ svg.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  svg.addEventListener('pointermove',e=>{
+    if(!mapDrag||e.pointerId!==mapDrag.id) return;
+    const k=VIEW_H/svg.clientHeight, dy=e.clientY-mapDrag.y;
+    if(Math.abs(dy)>8) mapDrag.moved=true;
+    if(!mapDrag.moved) return;
+    setMapOff(mapDrag.off-dy*k);
+    const now=performance.now(), dt=Math.max(1,now-mapDrag.lastT);
+    mapDrag.v=mapDrag.v*.6+((mapDrag.lastY-e.clientY)*k/dt)*.4;
+    mapDrag.lastY=e.clientY; mapDrag.lastT=now;
+  });
+  const end=e=>{
+    if(!mapDrag||e.pointerId!==mapDrag.id) return;
+    const d=mapDrag; mapDrag=null;
+    if(!d.moved){ if(e.type==='pointerup') mapTap(d.target.closest&&d.target.closest('.node')); return; }
+    if(performance.now()-d.lastT<80) mapGlide(d.v);
+  };
+  svg.addEventListener('pointerup',end);
+  svg.addEventListener('pointercancel',end);
+  svg.addEventListener('wheel',e=>{ if(e.ctrlKey) return; e.preventDefault(); stopMapAnim(); setMapOff(mapOff+e.deltaY*.8); },{passive:false});
+})();
+function buildMap(lv){
+  stopMapAnim();
+  focusLv=Math.min(lv==null?Math.min(cleared,TOTAL-1):lv, maxShow());
+  let total=0; for(const k in starsRec) total+=starsRec[k]|0;
+  $('starTotal').textContent=total;
+  $('mapProg').textContent = cleared>=TOTAL ? '全部關卡都完成了' : `已過 ${cleared} 關`;
+  show('sMap');
+  mapOff=centerOff(focusLv); rA=rB=-1e9;
+  setMapOff(mapOff);
+}
+
+/* ---------- 適應螢幕：格子有上限，多出來的空間留給背景 ---------- */
+function fitScreen(){
+  const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const w = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+  document.documentElement.style.setProperty('--app-h', Math.round(h)+'px');
+  if(L){
+    const n=L.n;
+    const cell=Math.floor(Math.max(34, Math.min(64, (w-44)/(n+0.95), (h-290)/n)));
+    document.documentElement.style.setProperty('--cell', cell+'px');
+    document.documentElement.style.setProperty('--fw', Math.round(cell*.95)+'px');
+  }
+  window.scrollTo(0,0);
+}
+fitScreen();
+window.addEventListener('resize', fitScreen);
+window.addEventListener('orientationchange', ()=>setTimeout(fitScreen,200));
+if(window.visualViewport) window.visualViewport.addEventListener('resize', fitScreen);
+
+/* ---------- 禁止縮放、下拉重整 ---------- */
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchstart',e=>{ if(e.touches.length>1) e.preventDefault(); },{passive:false});
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+let lastTouchEnd=0;
+document.addEventListener('touchend',e=>{
+  const now=Date.now();
+  if(now-lastTouchEnd<320 && !e.target.closest('button')) e.preventDefault();
+  lastTouchEnd=now;
+},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('wheel',e=>{ if(e.ctrlKey) e.preventDefault(); },{passive:false});
+document.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key)) e.preventDefault(); });
+
+/* ---------- 畫面切換 ---------- */
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id)); fitScreen(); }
+$('goMap').onclick=()=>buildMap();
+$('mapBack').onclick=()=>mapScrollTo(centerOff(Math.min(cleared,TOTAL-1)));
+$('mapHome').onclick=()=>show('sTitle');
+$('backMap').onclick=()=>buildMap(cur);
+$('resetBtn').onclick=()=>{ clearTimeout(waterTimer); startLevel(cur); };
+$('hintBtn').onclick=hint;
+$('winRetry').onclick=()=>{ $('winModal').classList.remove('on'); clearTimeout(waterTimer); startLevel(cur); };
+$('winNext').onclick=()=>{ $('winModal').classList.remove('on'); startLevel(cur+1); };
+$('faucetSvg').innerHTML=faucetArt();
+$('guideArt').innerHTML=canArt();
+
+/* 首頁與過關插圖 */
+(function(){
+  const lay=[[10,14,10,8],[2,11,10,8]], fcs=[[-1,-1,-1,0],[1,-1,-1,2]];
+  let s=`<rect x="83" y="-12" width="424" height="224" rx="24" fill="#c99466"/><rect x="95" y="0" width="400" height="200" rx="12" fill="#a9d68c"/>`;
+  for(let r=0;r<2;r++) for(let c=0;c<4;c++) if((r+c)%2) s+=`<rect x="${95+c*100}" y="${r*100}" width="100" height="100" fill="#b2db97"/>`;
+  let t='';
+  for(let r=0;r<2;r++) for(let c=0;c<4;c++){
+    const m=lay[r][c], f=fcs[r][c];
+    t+=`<g transform="translate(${95+c*100} ${r*100})">${hoseArt(m)}${f>=0?flowerArt(FCOL[f]):''}</g>`;
+  }
+  s+=`<g class="wet">${t}<g>${faucetArt()}</g></g>`;
+  $('heroArt').innerHTML=s;
+  $('winArt').innerHTML=`<ellipse cx="95" cy="92" rx="86" ry="5" fill="#dcebcb"/>
+    <g class="wet"><g transform="translate(70 10) scale(.82)">${flowerArt(FCOL[0])}</g>
+    <g transform="translate(118 14) scale(.76)">${flowerArt(FCOL[1])}</g>
+    <g transform="translate(22 22) scale(.72)">${flowerArt(FCOL[2])}</g></g>
+    <g transform="translate(-10 -2) scale(.42)">${canArt()}</g>
+    <circle cx="36" cy="14" r="2.6" fill="#6cc4f0"/><circle cx="44" cy="8" r="2.2" fill="#6cc4f0"/><circle cx="40" cy="22" r="2" fill="#6cc4f0"/>`;
+})();
+</script>
+<script data-goatcounter="https://onepoint.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
